@@ -10,6 +10,11 @@ export interface RsvpPayload {
   note: string;
 }
 
+export interface RsvpRecord extends RsvpPayload {
+  id: string;
+  timestamp: string;
+}
+
 export interface RsvpApiResponse {
   ok: boolean;
   message?: string;

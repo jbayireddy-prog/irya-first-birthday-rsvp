@@ -49,7 +49,10 @@ body {
   gap: 28px;
 }
 
-/* Invitation Frame */
+.wide-wrapper {
+  max-width: 960px;
+}
+
 .invitation-section {
   width: 100%;
 }
@@ -77,7 +80,6 @@ body {
   object-fit: contain;
 }
 
-/* Quick Event Details Bar */
 .details-card {
   background: var(--ivory-card);
   border: 1px solid var(--gold-border);
@@ -162,7 +164,6 @@ body {
   color: var(--sea-green-dark);
 }
 
-/* RSVP Card */
 .rsvp-card {
   background: var(--ivory-card);
   border: 1.5px solid var(--gold-border);
@@ -271,7 +272,6 @@ body {
   resize: vertical;
 }
 
-/* Attendance Choice Pills */
 .attendance-options {
   display: grid;
   grid-template-columns: 1fr;
@@ -323,7 +323,6 @@ body {
   font-weight: 600;
 }
 
-/* Guest Count Row */
 .guest-counts-panel {
   background: linear-gradient(
     180deg,
@@ -382,7 +381,6 @@ body {
   text-align: center;
 }
 
-/* Submit Button */
 .submit-button {
   margin-top: 4px;
   width: 100%;
@@ -410,7 +408,6 @@ body {
   cursor: not-allowed;
 }
 
-/* Alerts & Confirmation */
 .error-banner {
   background: var(--error-bg);
   border: 1px solid rgba(155, 59, 59, 0.3);
@@ -418,6 +415,16 @@ body {
   border-radius: 12px;
   padding: 12px 14px;
   font-size: 0.92rem;
+}
+
+.notice-banner {
+  background: var(--butter-yellow-soft);
+  border: 1px solid rgba(197, 163, 88, 0.55);
+  color: var(--text-primary);
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 0.92rem;
+  margin-bottom: 18px;
 }
 
 .confirmation-box {
@@ -471,12 +478,130 @@ body {
   font-size: 0.9rem;
   font-weight: 500;
   cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .secondary-button:hover {
   background: var(--sea-green);
   color: #ffffff;
+}
+
+.primary-pill-link {
+  background: var(--sea-green);
+  color: #ffffff;
+  border: 1px solid var(--sea-green);
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.primary-pill-link:hover {
+  background: var(--sea-green-dark);
+}
+
+/* Guest List Table */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+@media (min-width: 600px) {
+  .stats-row {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.stat-card {
+  background: var(--ivory);
+  border: 1px solid rgba(197, 163, 88, 0.35);
+  border-radius: 14px;
+  padding: 12px;
+  text-align: center;
+}
+
+.stat-number {
+  display: block;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--sea-green);
+  line-height: 1.1;
+}
+
+.stat-label {
+  display: block;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(47, 107, 88, 0.2);
+}
+
+.rsvp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  background: #ffffff;
+}
+
+.rsvp-table th {
+  background: var(--sea-green-soft);
+  color: var(--sea-green-dark);
+  text-align: left;
+  padding: 12px 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 1px solid rgba(47, 107, 88, 0.2);
+}
+
+.rsvp-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid rgba(197, 163, 88, 0.2);
+  vertical-align: top;
+}
+
+.rsvp-table tr:last-child td {
+  border-bottom: none;
+}
+
+.status-pill-yes {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--sea-green-soft);
+  color: var(--sea-green-dark);
+  font-weight: 600;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.status-pill-no {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--butter-yellow-soft);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.82rem;
+  white-space: nowrap;
 }
 
 .footer-note {

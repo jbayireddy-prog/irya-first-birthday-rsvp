@@ -1,23 +1,33 @@
 import { NextResponse } from "next/server";
-import { GOOGLE_APPS_SCRIPT_WEB_APP_URL } from "@/config/rsvpConfig";
-import type { RsvpPayload } from "@/types/rsvp";
+import { appendRsvp, readAllRsvps } from "@/lib/rsvpStore";
+import type { RsvpPayload, RsvpRecord } from "@/types/rsvp";
+
+export const dynamic = "force-dynamic";
+
+function formatPhoenixTimestamp(date: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Phoenix",
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  }).format(date);
+}
+
+export async function GET() {
+  const records = await readAllRsvps();
+  return NextResponse.json({
+    ok: true,
+    count: records.length,
+    rsvps: records,
+  });
+}
 
 export async function POST(request: Request) {
   try {
-    if (
-      !GOOGLE_APPS_SCRIPT_WEB_APP_URL ||
-      GOOGLE_APPS_SCRIPT_WEB_APP_URL.includes("PASTE_YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE")
-    ) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "RSVP destination is not configured yet. Please paste the deployed Google Apps Script Web App URL into src/config/rsvpConfig.ts.",
-        },
-        { status: 500 }
-      );
-    }
-
     const body = (await request.json()) as Partial<RsvpPayload>;
     const guestName = String(body.guestName ?? "").trim();
     const attending = body.attending;
@@ -48,41 +58,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const scriptResponse = await fetch(GOOGLE_APPS_SCRIPT_WEB_APP_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        guestName,
-        attending,
-        adults,
-        children,
-        note,
-      }),
-      redirect: "follow",
-      cache: "no-store",
-    });
+    const record: RsvpRecord = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      timestamp: formatPhoenixTimestamp(new Date()),
+      guestName,
+      attending,
+      adults,
+      children,
+      note,
+    };
 
-    const rawText = await scriptResponse.text();
-    let parsed: { ok?: boolean; error?: string } = {};
-    try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      if (!scriptResponse.ok) {
-        return NextResponse.json(
-          { ok: false, error: "Failed to save RSVP to Google Sheets." },
-          { status: 502 }
-        );
-      }
-    }
-
-    if (parsed.ok === false) {
-      return NextResponse.json(
-        { ok: false, error: parsed.error || "Google Sheets rejected the submission." },
-        { status: 502 }
-      );
-    }
+    await appendRsvp(record);
 
     return NextResponse.json({
       ok: true,
