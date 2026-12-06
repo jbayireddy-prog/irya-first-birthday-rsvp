@@ -48,7 +48,6 @@ export async function appendRsvp(record: RsvpRecord): Promise<RsvpRecord[]> {
     await put(BLOB_PATHNAME, JSON.stringify(updated, null, 2), {
       access: "public",
       addRandomSuffix: false,
-      allowOverwrite: true,
       contentType: "application/json",
     });
     return updated;
