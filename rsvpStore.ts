@@ -1,4 +1,4 @@
-import { list, put } from "@vercel/blob";
+import { del, list, put } from "@vercel/blob";
 import { promises as fs } from "fs";
 import path from "path";
 import type { RsvpRecord } from "@/types/rsvp";
@@ -81,6 +81,94 @@ export async function appendRsvp(record: RsvpRecord): Promise<void> {
   const existing = await readAllRsvps();
   const updated = [...existing, record];
   await fs.writeFile(TMP_FILE_PATH, JSON.stringify(updated, null, 2), "utf-8");
+}
+
+export async function deleteRsvpById(id: string): Promise<boolean> {
+  const token = getBlobToken();
+
+  if (isBlobConfigured()) {
+    const { blobs } = await list({
+      prefix: `${BLOB_PREFIX}${id}`,
+      limit: 50,
+      ...(token ? { token } : {}),
+    });
+
+    if (blobs.length === 0) {
+      return false;
+    }
+
+    await del(
+      blobs.map((b) => b.url),
+      ...(token ? [{ token }] : [])
+    );
+    return true;
+  }
+
+  const existing = await readAllRsvps();
+  const filtered = existing.filter((r) => r.id !== id);
+  if (filtered.length === existing.length) {
+    return false;
+  }
+  await fs.writeFile(TMP_FILE_PATH, JSON.stringify(filtered, null, 2), "utf-8");
+  return true;
+}
+
+export async function updateRsvpById(
+  id: string,
+  updates: Partial<Pick<RsvpRecord, "guestName" | "attending" | "adults" | "children" | "note">>
+): Promise<RsvpRecord | null> {
+  const existing = await readAllRsvps();
+  const target = existing.find((r) => r.id === id);
+  if (!target) {
+    return null;
+  }
+
+  const attending = updates.attending ?? target.attending;
+  const isAttending = attending === "Yes, we'll be there!";
+
+  const updatedRecord: RsvpRecord = {
+    ...target,
+    guestName: updates.guestName !== undefined ? updates.guestName.trim() : target.guestName,
+    attending,
+    adults: isAttending
+      ? Math.max(0, updates.adults !== undefined ? Number(updates.adults) || 0 : target.adults)
+      : 0,
+    children: isAttending
+      ? Math.max(0, updates.children !== undefined ? Number(updates.children) || 0 : target.children)
+      : 0,
+    note: updates.note !== undefined ? updates.note.trim() : target.note,
+  };
+
+  const token = getBlobToken();
+
+  if (isBlobConfigured()) {
+    const { blobs } = await list({
+      prefix: `${BLOB_PREFIX}${id}`,
+      limit: 50,
+      ...(token ? { token } : {}),
+    });
+
+    if (blobs.length > 0) {
+      await del(
+        blobs.map((b) => b.url),
+        ...(token ? [{ token }] : [])
+      );
+    }
+
+    const pathname = `${BLOB_PREFIX}${updatedRecord.id}.json`;
+    await put(pathname, JSON.stringify(updatedRecord, null, 2), {
+      access: "public",
+      addRandomSuffix: true,
+      contentType: "application/json",
+      ...(token ? { token } : {}),
+    });
+
+    return updatedRecord;
+  }
+
+  const nextList = existing.map((r) => (r.id === id ? updatedRecord : r));
+  await fs.writeFile(TMP_FILE_PATH, JSON.stringify(nextList, null, 2), "utf-8");
+  return updatedRecord;
 }
 
 function escapeCsvCell(value: string | number): string {

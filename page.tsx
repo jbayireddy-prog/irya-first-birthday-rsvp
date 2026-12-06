@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import type { RsvpRecord } from "@/types/rsvp";
+import type { AttendanceChoice, RsvpRecord } from "@/types/rsvp";
 
 interface GuestListApiResponse {
   ok: boolean;
@@ -11,11 +11,23 @@ interface GuestListApiResponse {
   error?: string;
 }
 
+const YES_OPTION: AttendanceChoice = "Yes, we'll be there!";
+const NO_OPTION: AttendanceChoice = "Sorry, can't make it";
+
 export default function GuestListPage() {
   const [records, setRecords] = useState<RsvpRecord[]>([]);
   const [persistent, setPersistent] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Inline edit state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState<string>("");
+  const [editAttending, setEditAttending] = useState<AttendanceChoice>(YES_OPTION);
+  const [editAdults, setEditAdults] = useState<number>(1);
+  const [editChildren, setEditChildren] = useState<number>(0);
+  const [editNote, setEditNote] = useState<string>("");
 
   const loadRsvps = useCallback(async () => {
     setLoading(true);
@@ -41,9 +53,78 @@ export default function GuestListPage() {
     loadRsvps();
   }, [loadRsvps]);
 
-  const attendingRecords = records.filter(
-    (r) => r.attending === "Yes, we'll be there!"
-  );
+  const startEditing = (record: RsvpRecord) => {
+    setError(null);
+    setEditingId(record.id);
+    setEditName(record.guestName);
+    setEditAttending(record.attending);
+    setEditAdults(record.adults);
+    setEditChildren(record.children);
+    setEditNote(record.note || "");
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+  };
+
+  const handleSaveEdit = async (id: string) => {
+    setBusyId(id);
+    setError(null);
+    try {
+      const isAttending = editAttending === YES_OPTION;
+      const res = await fetch("/api/rsvp", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id,
+          guestName: editName,
+          attending: editAttending,
+          adults: isAttending ? editAdults : 0,
+          children: isAttending ? editChildren : 0,
+          note: editNote,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Failed to save changes.");
+      }
+      setEditingId(null);
+      await loadRsvps();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update entry.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (record: RsvpRecord) => {
+    const confirmed = window.confirm(
+      `Remove RSVP entry for "${record.guestName}"?`
+    );
+    if (!confirmed) return;
+
+    setBusyId(record.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/rsvp?id=${encodeURIComponent(record.id)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Failed to delete entry.");
+      }
+      if (editingId === record.id) {
+        setEditingId(null);
+      }
+      setRecords((prev) => prev.filter((r) => r.id !== record.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete entry.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const attendingRecords = records.filter((r) => r.attending === YES_OPTION);
   const totalAdults = attendingRecords.reduce((sum, r) => sum + (r.adults || 0), 0);
   const totalChildren = attendingRecords.reduce((sum, r) => sum + (r.children || 0), 0);
   const totalGuests = totalAdults + totalChildren;
@@ -55,7 +136,7 @@ export default function GuestListPage() {
           <span className="rsvp-badge">Host Guest List</span>
           <h1 className="rsvp-heading">Irya&apos;s Birthday RSVPs</h1>
           <p className="rsvp-subtitle">
-            Live guest responses with downloadable spreadsheet file
+            Manage guest responses, edit headcounts, or download the CSV file
           </p>
         </div>
 
@@ -139,11 +220,121 @@ export default function GuestListPage() {
                   <th>Adults</th>
                   <th>Children</th>
                   <th>Additional Note</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {records.map((r) => {
-                  const yes = r.attending === "Yes, we'll be there!";
+                  const isEditing = editingId === r.id;
+                  const isBusy = busyId === r.id;
+                  const yes = r.attending === YES_OPTION;
+
+                  if (isEditing) {
+                    const editYes = editAttending === YES_OPTION;
+                    return (
+                      <tr key={r.id} style={{ background: "var(--ivory)" }}>
+                        <td style={{ whiteSpace: "nowrap", fontSize: "0.82rem" }}>
+                          {r.timestamp}
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            className="text-input"
+                            style={{ padding: "7px 10px", fontSize: "0.9rem", minWidth: "140px" }}
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            disabled={isBusy}
+                          />
+                        </td>
+                        <td>
+                          <select
+                            className="text-input"
+                            style={{ padding: "7px 10px", fontSize: "0.88rem", minWidth: "155px" }}
+                            value={editAttending}
+                            onChange={(e) =>
+                              setEditAttending(e.target.value as AttendanceChoice)
+                            }
+                            disabled={isBusy}
+                          >
+                            <option value={YES_OPTION}>{YES_OPTION}</option>
+                            <option value={NO_OPTION}>{NO_OPTION}</option>
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            min={0}
+                            max={20}
+                            className="text-input"
+                            style={{ padding: "7px 8px", fontSize: "0.9rem", width: "68px" }}
+                            value={editYes ? editAdults : 0}
+                            onChange={(e) => setEditAdults(Number(e.target.value) || 0)}
+                            disabled={isBusy || !editYes}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            min={0}
+                            max={20}
+                            className="text-input"
+                            style={{ padding: "7px 8px", fontSize: "0.9rem", width: "68px" }}
+                            value={editYes ? editChildren : 0}
+                            onChange={(e) => setEditChildren(Number(e.target.value) || 0)}
+                            disabled={isBusy || !editYes}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            className="text-input"
+                            style={{ padding: "7px 10px", fontSize: "0.9rem", minWidth: "140px" }}
+                            value={editNote}
+                            onChange={(e) => setEditNote(e.target.value)}
+                            disabled={isBusy}
+                          />
+                        </td>
+                        <td style={{ whiteSpace: "nowrap" }}>
+                          <div style={{ display: "flex", gap: "6px" }}>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEdit(r.id)}
+                              disabled={isBusy}
+                              style={{
+                                padding: "6px 12px",
+                                borderRadius: "999px",
+                                border: "none",
+                                background: "var(--sea-green)",
+                                color: "#ffffff",
+                                fontSize: "0.82rem",
+                                fontWeight: 600,
+                                cursor: "pointer",
+                              }}
+                            >
+                              {isBusy ? "Saving..." : "Save"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEditing}
+                              disabled={isBusy}
+                              style={{
+                                padding: "6px 10px",
+                                borderRadius: "999px",
+                                border: "1px solid rgba(47, 107, 88, 0.35)",
+                                background: "#ffffff",
+                                color: "var(--text-muted)",
+                                fontSize: "0.82rem",
+                                cursor: "pointer",
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }
+
                   return (
                     <tr key={r.id}>
                       <td style={{ whiteSpace: "nowrap", fontSize: "0.84rem" }}>
@@ -158,6 +349,44 @@ export default function GuestListPage() {
                       <td>{r.adults}</td>
                       <td>{r.children}</td>
                       <td>{r.note || "—"}</td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <div style={{ display: "flex", gap: "6px" }}>
+                          <button
+                            type="button"
+                            onClick={() => startEditing(r)}
+                            disabled={isBusy}
+                            style={{
+                              padding: "5px 11px",
+                              borderRadius: "999px",
+                              border: "1px solid var(--sea-green)",
+                              background: "var(--ivory-card)",
+                              color: "var(--sea-green)",
+                              fontSize: "0.82rem",
+                              fontWeight: 500,
+                              cursor: "pointer",
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(r)}
+                            disabled={isBusy}
+                            style={{
+                              padding: "5px 11px",
+                              borderRadius: "999px",
+                              border: "1px solid rgba(155, 59, 59, 0.4)",
+                              background: "var(--error-bg)",
+                              color: "var(--error-text)",
+                              fontSize: "0.82rem",
+                              fontWeight: 500,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {isBusy ? "..." : "Delete"}
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
