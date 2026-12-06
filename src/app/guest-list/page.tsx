@@ -13,11 +13,17 @@ interface GuestListApiResponse {
 
 const YES_OPTION: AttendanceChoice = "Yes, we'll be there!";
 const NO_OPTION: AttendanceChoice = "Sorry, can't make it";
+const STORAGE_KEY = "irya_host_passcode";
 
 export default function GuestListPage() {
+  const [passcodeInput, setPasscodeInput] = useState<string>("");
+  const [unlockedCode, setUnlockedCode] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState<boolean>(false);
+
   const [records, setRecords] = useState<RsvpRecord[]>([]);
   const [persistent, setPersistent] = useState<boolean>(true);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,29 +34,77 @@ export default function GuestListPage() {
   const [editChildren, setEditChildren] = useState<number>(0);
   const [editNote, setEditNote] = useState<string>("");
 
-  const loadRsvps = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchWithCode = useCallback(async (code: string, isInitialUnlock = false) => {
+    if (isInitialUnlock) {
+      setUnlocking(true);
+      setAuthError(null);
+    } else {
+      setLoading(true);
+      setError(null);
+    }
+
     try {
       const res = await fetch(`/api/rsvp?t=${Date.now()}`, {
         cache: "no-store",
+        headers: {
+          "x-host-passcode": code,
+        },
       });
       const data: GuestListApiResponse = await res.json();
+
+      if (res.status === 401) {
+        sessionStorage.removeItem(STORAGE_KEY);
+        setUnlockedCode(null);
+        setAuthError("Incorrect code. Please try again.");
+        return;
+      }
+
       if (!res.ok || !data.ok) {
         throw new Error(data.error || "Could not load RSVPs.");
       }
+
+      sessionStorage.setItem(STORAGE_KEY, code);
+      setUnlockedCode(code);
       setRecords(Array.isArray(data.rsvps) ? data.rsvps : []);
       setPersistent(Boolean(data.persistent));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load guest list.");
+      const msg = err instanceof Error ? err.message : "Failed to load guest list.";
+      if (isInitialUnlock) {
+        setAuthError(msg);
+      } else {
+        setError(msg);
+      }
     } finally {
+      setUnlocking(false);
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadRsvps();
-  }, [loadRsvps]);
+    const saved = sessionStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      fetchWithCode(saved, true);
+    }
+  }, [fetchWithCode]);
+
+  const handleUnlockSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const trimmed = passcodeInput.trim();
+    if (!trimmed) {
+      setAuthError("Please enter the access code.");
+      return;
+    }
+    await fetchWithCode(trimmed, true);
+  };
+
+  const handleLock = () => {
+    sessionStorage.removeItem(STORAGE_KEY);
+    setUnlockedCode(null);
+    setPasscodeInput("");
+    setRecords([]);
+    setEditingId(null);
+    setAuthError(null);
+  };
 
   const startEditing = (record: RsvpRecord) => {
     setError(null);
@@ -67,13 +121,17 @@ export default function GuestListPage() {
   };
 
   const handleSaveEdit = async (id: string) => {
+    if (!unlockedCode) return;
     setBusyId(id);
     setError(null);
     try {
       const isAttending = editAttending === YES_OPTION;
       const res = await fetch("/api/rsvp", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-host-passcode": unlockedCode,
+        },
         body: JSON.stringify({
           id,
           guestName: editName,
@@ -88,7 +146,7 @@ export default function GuestListPage() {
         throw new Error(data.error || "Failed to save changes.");
       }
       setEditingId(null);
-      await loadRsvps();
+      await fetchWithCode(unlockedCode, false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update entry.");
     } finally {
@@ -97,6 +155,7 @@ export default function GuestListPage() {
   };
 
   const handleDelete = async (record: RsvpRecord) => {
+    if (!unlockedCode) return;
     const confirmed = window.confirm(
       `Remove RSVP entry for "${record.guestName}"?`
     );
@@ -107,6 +166,9 @@ export default function GuestListPage() {
     try {
       const res = await fetch(`/api/rsvp?id=${encodeURIComponent(record.id)}`, {
         method: "DELETE",
+        headers: {
+          "x-host-passcode": unlockedCode,
+        },
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -122,6 +184,56 @@ export default function GuestListPage() {
       setBusyId(null);
     }
   };
+
+  if (!unlockedCode) {
+    return (
+      <main className="page-wrapper">
+        <section className="rsvp-card" style={{ maxWidth: "440px", margin: "40px auto", width: "100%" }}>
+          <div className="rsvp-header">
+            <span className="rsvp-badge">Host Access</span>
+            <h1 className="rsvp-heading">Enter Access Code</h1>
+            <p className="rsvp-subtitle">
+              Please enter the passcode to view Irya&apos;s guest list.
+            </p>
+          </div>
+
+          <form className="rsvp-form" onSubmit={handleUnlockSubmit} noValidate>
+            <div className="form-group">
+              <label htmlFor="hostPasscode" className="form-label">
+                Access Code
+              </label>
+              <input
+                id="hostPasscode"
+                type="password"
+                autoComplete="off"
+                placeholder="Enter code"
+                className="text-input"
+                value={passcodeInput}
+                onChange={(e) => setPasscodeInput(e.target.value)}
+                disabled={unlocking}
+              />
+            </div>
+
+            {authError && (
+              <div className="error-banner" role="alert">
+                {authError}
+              </div>
+            )}
+
+            <button type="submit" className="submit-button" disabled={unlocking}>
+              {unlocking ? "Checking..." : "View Guest List"}
+            </button>
+
+            <div style={{ textAlign: "center", marginTop: "6px" }}>
+              <Link href="/" className="map-link">
+                &larr; Back to Invitation
+              </Link>
+            </div>
+          </form>
+        </section>
+      </main>
+    );
+  }
 
   const attendingRecords = records.filter((r) => r.attending === YES_OPTION);
   const totalAdults = attendingRecords.reduce((sum, r) => sum + (r.adults || 0), 0);
@@ -183,21 +295,29 @@ export default function GuestListPage() {
           }}
         >
           <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-            <a href="/api/rsvp/file" className="primary-pill-link">
+            <a
+              href={`/api/rsvp/file?code=${encodeURIComponent(unlockedCode)}`}
+              className="primary-pill-link"
+            >
               Download CSV File
             </a>
             <button
               type="button"
-              onClick={loadRsvps}
+              onClick={() => fetchWithCode(unlockedCode, false)}
               className="secondary-button"
               disabled={loading}
             >
               {loading ? "Refreshing..." : "Refresh List"}
             </button>
           </div>
-          <Link href="/" className="secondary-button">
-            &larr; Back to Invitation
-          </Link>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+            <button type="button" onClick={handleLock} className="secondary-button">
+              Lock
+            </button>
+            <Link href="/" className="secondary-button">
+              &larr; Invitation
+            </Link>
+          </div>
         </div>
 
         {loading && records.length === 0 ? (

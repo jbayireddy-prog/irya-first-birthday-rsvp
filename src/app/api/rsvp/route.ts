@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAuthorizedHostRequest } from "@/lib/auth";
 import {
   appendRsvp,
   deleteRsvpById,
@@ -30,7 +31,14 @@ function formatPhoenixTimestamp(date: Date): string {
   }).format(date);
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!isAuthorizedHostRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Invalid or missing access code." },
+      { status: 401, headers: NO_CACHE_HEADERS }
+    );
+  }
+
   try {
     const records = await readAllRsvps();
     return NextResponse.json(
@@ -124,6 +132,13 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!isAuthorizedHostRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Invalid or missing access code." },
+      { status: 401, headers: NO_CACHE_HEADERS }
+    );
+  }
+
   try {
     const body = (await request.json()) as Partial<RsvpRecord>;
     const id = String(body.id ?? "").trim();
@@ -194,6 +209,13 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!isAuthorizedHostRequest(request)) {
+    return NextResponse.json(
+      { ok: false, error: "Invalid or missing access code." },
+      { status: 401, headers: NO_CACHE_HEADERS }
+    );
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const id = String(searchParams.get("id") ?? "").trim();
