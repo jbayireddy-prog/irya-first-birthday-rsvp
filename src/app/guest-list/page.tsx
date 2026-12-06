@@ -133,7 +133,7 @@ export default function GuestListPage() {
       <section className="rsvp-card">
         <div className="rsvp-header">
           <span className="rsvp-badge">Host Guest List</span>
-          <h1 className="rsvp-heading">Irya's Birthday RSVPs</h1>
+          <h1 className="rsvp-heading">Irya&apos;s Birthday RSVPs</h1>
           <p className="rsvp-subtitle">
             Manage guest responses, edit headcounts, or download the CSV file
           </p>
@@ -196,7 +196,7 @@ export default function GuestListPage() {
             </button>
           </div>
           <Link href="/" className="secondary-button">
-            ← Back to Invitation
+            &larr; Back to Invitation
           </Link>
         </div>
 
@@ -347,7 +347,7 @@ export default function GuestListPage() {
                       </td>
                       <td>{r.adults}</td>
                       <td>{r.children}</td>
-                      <td>{r.note || "\u2014"}</td>
+                      <td>{r.note || "—"}</td>
                       <td style={{ whiteSpace: "nowrap" }}>
                         <div style={{ display: "flex", gap: "6px" }}>
                           <button
