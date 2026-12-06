@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import ConfettiBurst from "@/components/ConfettiBurst";
 import type { AttendanceChoice, RsvpApiResponse } from "@/types/rsvp";
 
 const YES_OPTION: AttendanceChoice = "Yes, we'll be there!";
@@ -15,6 +16,7 @@ export default function RsvpForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [showConfetti, setShowConfetti] = useState(false);
 
   const isAttending = attending === YES_OPTION;
 
@@ -62,6 +64,7 @@ export default function RsvpForm() {
       }
 
       setSubmitted(true);
+      setShowConfetti(isAttending);
     } catch (err) {
       setErrorMessage(
         err instanceof Error
@@ -81,32 +84,38 @@ export default function RsvpForm() {
     setNote("");
     setErrorMessage(null);
     setSubmitted(false);
+    setShowConfetti(false);
   };
 
   if (submitted) {
     return (
-      <section className="rsvp-card" aria-live="polite">
-        <div className="confirmation-box">
-          <div className="confirmation-flourish" aria-hidden="true">
-            &#10022;
+      <>
+        <ConfettiBurst active={showConfetti && isAttending} />
+        <section className="rsvp-card" aria-live="polite">
+          <div className="confirmation-box">
+            <div className="confirmation-flourish" aria-hidden="true">
+              ✦
+            </div>
+            <p className="confirmation-message">
+              {isAttending
+                ? "Thank you! Your RSVP has been received. We can't wait to celebrate with you!"
+                : "Thank you for letting us know! We'll miss you and hope to celebrate together soon."}
+            </p>
+            <p className="confirmation-summary">
+              Recorded for <strong>{guestName.trim()}</strong> ({attending}
+              {isAttending
+                ? ` • ${adults} ${adults === 1 ? "Adult" : "Adults"}, ${children} ${
+                    children === 1 ? "Child" : "Children"
+                  }`
+                : ""}
+              )
+            </p>
+            <button type="button" className="secondary-button" onClick={handleReset}>
+              Submit another response
+            </button>
           </div>
-          <p className="confirmation-message">
-            Thank you! Your RSVP has been received. We can&apos;t wait to celebrate with you!
-          </p>
-          <p className="confirmation-summary">
-            Recorded for <strong>{guestName.trim()}</strong> ({attending}
-            {isAttending
-              ? ` • ${adults} ${adults === 1 ? "Adult" : "Adults"}, ${children} ${
-                  children === 1 ? "Child" : "Children"
-                }`
-              : ""}
-            )
-          </p>
-          <button type="button" className="secondary-button" onClick={handleReset}>
-            Submit another response
-          </button>
-        </div>
-      </section>
+        </section>
+      </>
     );
   }
 
@@ -115,10 +124,10 @@ export default function RsvpForm() {
       <div className="rsvp-header">
         <span className="rsvp-badge">Kindly Respond</span>
         <h2 id="rsvp-heading" className="rsvp-heading">
-          RSVP for Irya&apos;s Birthday
+          RSVP for Irya's Birthday
         </h2>
         <p className="rsvp-subtitle">
-          Please let us know if you can join us for our little ballerina&apos;s celebration.
+          Please let us know if you can join us for our little ballerina's celebration.
         </p>
       </div>
 
@@ -158,7 +167,7 @@ export default function RsvpForm() {
               onClick={() => setAttending(YES_OPTION)}
               disabled={isSubmitting}
             >
-              Yes, we&apos;ll be there!
+              Yes, we'll be there!
             </button>
             <button
               type="button"
@@ -168,7 +177,7 @@ export default function RsvpForm() {
               onClick={() => setAttending(NO_OPTION)}
               disabled={isSubmitting}
             >
-              Sorry, can&apos;t make it
+              Sorry, can't make it
             </button>
           </div>
         </div>
@@ -187,7 +196,7 @@ export default function RsvpForm() {
                   onClick={() => setAdults((prev) => Math.max(0, prev - 1))}
                   disabled={isSubmitting || adults <= 0}
                 >
-                  &minus;
+                  −
                 </button>
                 <span className="stepper-value">{adults}</span>
                 <button
@@ -214,7 +223,7 @@ export default function RsvpForm() {
                   onClick={() => setChildren((prev) => Math.max(0, prev - 1))}
                   disabled={isSubmitting || children <= 0}
                 >
-                  &minus;
+                  −
                 </button>
                 <span className="stepper-value">{children}</span>
                 <button
